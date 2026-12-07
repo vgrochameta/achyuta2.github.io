@@ -1,74 +1,89 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Facebook Pixel Add to Cart with Form</title>
-    <!-- Meta Pixel Code -->
-<script>
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '1329587838589688');
-fbq('track', 'PageView');
-</script>
-<noscript><img height="1" width="1" style="display:none"
-src="https://www.facebook.com/tr?id=1329587838589688&ev=PageView&noscript=1"
-/></noscript>
-<!-- End Meta Pixel Code -->
-
+    <title>Meta Pixel Add to Cart Test</title>
 </head>
 <body>
-    
-    <h1>Facebook Pixel Add to Cart Test</h1>
-    <img src="a_cat_with_angel_wings_sending_love_little.jpeg" width="400"/>
-    <p>Thank you for triggering a page view. If you want to trigger a cart event, just fill the form below with dummy data: </p>
-    <!-- Form to collect Name and Email -->
-    <form id="userDetailsForm">
+    <h1>Meta Pixel Add to Cart Test</h1>
+    <img src="catpixel.png" width="400" alt="A cat with angel wings">
+    <p>Use a test Pixel and dummy form data only. Add one valid Pixel ID to the URL, e.g. ?pixel_id=123456789012345.</p>
+    <p>Pixel ID: <code id="selectedPixel">None</code></p>
+    <p id="pixelStatus" role="status">Pixel not initialized.</p>
+    <noscript>JavaScript is required to read the Pixel ID and send test events.</noscript>
+
+    <form id="userDetailsForm" autocomplete="off">
         <label for="name">Name:</label>
-        <input type="text" id="name" name="name" placeholder="Enter your name" required><br><br>
-        
+        <input type="text" id="name" value="Test Name" required><br><br>
+
         <label for="email">Email:</label>
-        <input type="email" id="email" name="email" placeholder="Enter your email" required><br><br>
+        <input type="email" id="email" value="test@email.com" required><br><br>
 
-        <label for="phone">Phone Number:</label>
-        <input type="tel" id="phone" name="phone" placeholder="Enter your phone number" required><br><br>
+        <label for="phone">Phone Number (optional):</label>
+        <input type="tel" id="phone" placeholder="Enter a dummy phone number"><br><br>
 
-        <button type="button" id="addToCartButton">Add to Cart</button>
-
-        <button type="button" id="addToWishlistButton">Add to Wishlist</button>
+        <button type="submit" id="addToCartButton" disabled>Add to Cart</button>
+        <button type="button" id="addToWishlistButton" disabled>Add to Wishlist</button>
     </form>
 
-    <!-- JavaScript to trigger the addToCart event -->
     <script>
-        document.getElementById('addToCartButton').addEventListener('click', function() {
-            // Get the values from the form
-            const name = document.getElementById('name').value;
-            const email = document.getElementById('email').value;
+        (() => {
+            const status = document.getElementById('pixelStatus');
+            const form = document.getElementById('userDetailsForm');
+            const addToCart = document.getElementById('addToCartButton');
+            const ids = new URLSearchParams(window.location.search).getAll('pixel_id');
+            const defaultPixelId = '1329587838589688';
+            const pixelId = ids.length === 0 ? defaultPixelId : ids[0];
 
-            if (!name || !email) {
-                alert('Please enter both your name and email.');
+            // Keep the ID as a string. An invalid override must not send to the default Pixel.
+            if (ids.length > 1 || !/^[1-9][0-9]*$/.test(pixelId)) {
+                status.textContent = 'No events sent. Use one numeric pixel_id, or omit it to use the default.';
                 return;
             }
+            document.getElementById('selectedPixel').textContent = ids.length === 0 ? `${pixelId} (default)` : pixelId;
 
-            // Trigger Facebook Pixel AddToCart event with user data
-            fbq('track', 'AddToCart', {
-                content_name: 'Test Product',
-                content_category: 'Example Category',
-                content_ids: ['1234'],
-                content_type: 'product',
-                value: 50.00,
-                currency: 'USD',
-                user_name: name
+            // Standard Meta Pixel queue: calls can be made before fbevents.js loads.
+            (function (f, b, e, v, n, t, s) {
+                if (f.fbq) return;
+                n = f.fbq = function () {
+                    n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+                };
+                if (!f._fbq) f._fbq = n;
+                n.push = n;
+                n.loaded = true;
+                n.version = '2.0';
+                n.queue = [];
+                t = b.createElement(e);
+                t.async = true;
+                t.src = v;
+                t.addEventListener('error', () => {
+                    status.textContent = 'The Meta Pixel script failed to load. Check your browser or network settings.';
+                    addToCart.disabled = true;
+                });
+                s = b.getElementsByTagName(e)[0];
+                s.parentNode.insertBefore(t, s);
+            })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+
+            window.fbq('init', pixelId);
+            window.fbq('track', 'PageView');
+            status.textContent = `Queued PageView for Pixel ${pixelId}.`;
+
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                if (addToCart.disabled) return;
+                window.fbq('track', 'AddToCart', {
+                    content_name: 'Test Product',
+                    content_category: 'Example Category',
+                    content_ids: ['1234'],
+                    content_type: 'product',
+                    value: 50.00,
+                    currency: 'USD'
+                });
+                status.textContent = `Queued AddToCart for Pixel ${pixelId}.`;
             });
-            alert('AddToCart event sent');
-        });
+            addToCart.disabled = false;
+        })();
     </script>
 </body>
 </html>
